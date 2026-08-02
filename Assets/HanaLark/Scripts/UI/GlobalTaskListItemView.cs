@@ -1,0 +1,123 @@
+using System;
+using HanaLark.Data;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace HanaLark.UI
+{
+    public sealed class GlobalTaskListItemView : MonoBehaviour
+    {
+        [SerializeField] private TMP_Text titleText;
+        [SerializeField] private TMP_Text locationText;
+        [SerializeField] private TMP_Text dueText;
+        [SerializeField] private Button completionButton;
+        [SerializeField] private TMP_Text completionButtonText;
+        [SerializeField] private Button deleteButton;
+        [SerializeField] private Button placementButton;
+        [SerializeField] private TMP_Text placementButtonText;
+
+        private GlobalTaskListItemData data;
+        private Action<string, bool> completionRequested;
+        private Action<string> deletionRequested;
+        private Action<string, string> placementRequested;
+
+        public void Bind(
+            GlobalTaskListItemData item,
+            Action<string, bool> onCompletionRequested,
+            Action<string> onDeletionRequested,
+            Action<string, string> onPlacementRequested)
+        {
+            ConfigureMobileLayout();
+            data = item;
+            completionRequested = onCompletionRequested;
+            deletionRequested = onDeletionRequested;
+            placementRequested = onPlacementRequested;
+
+            titleText.text = item.Task.Text;
+            locationText.text = item.Task.PlacementMode == TaskPlacementMode.MarkerLocal
+                ? $"{item.LocationName} - AR placed"
+                : $"{item.LocationName} - Not placed";
+            dueText.text = BuildDueLabel(item);
+            if (completionButtonText != null)
+                completionButtonText.text = item.Task.IsCompleted ? "Reopen" : "Done";
+
+            completionButton.onClick.RemoveListener(HandleCompletion);
+            completionButton.onClick.AddListener(HandleCompletion);
+            deleteButton.onClick.RemoveListener(HandleDelete);
+            deleteButton.onClick.AddListener(HandleDelete);
+            if (placementButton != null)
+            {
+                bool canPlace = !item.Task.IsCompleted &&
+                                item.Task.PlacementMode == TaskPlacementMode.Unplaced;
+                placementButton.gameObject.SetActive(canPlace);
+                placementButton.onClick.RemoveListener(HandlePlacement);
+                placementButton.onClick.AddListener(HandlePlacement);
+                if (placementButtonText != null) placementButtonText.text = "Place in AR";
+            }
+        }
+
+        private static string BuildDueLabel(GlobalTaskListItemData item)
+        {
+            if (!item.Task.HasDueDate) return "No due date";
+            string due = TaskDueDateUtility.Format(item.Task.DueAtUnixTime, true);
+            return item.DueStatus == TaskDueStatus.Overdue ? $"Overdue - {due}" : due;
+        }
+
+        private void HandleCompletion()
+        {
+            if (data != null)
+                completionRequested?.Invoke(data.Task.TaskId, !data.Task.IsCompleted);
+        }
+
+        private void HandleDelete()
+        {
+            if (data != null) deletionRequested?.Invoke(data.Task.TaskId);
+        }
+
+        private void HandlePlacement()
+        {
+            if (data != null)
+                placementRequested?.Invoke(data.Task.TaskId, data.SpaceId);
+        }
+
+        private void ConfigureMobileLayout()
+        {
+            ConfigureTextRect(titleText, 16f, 50f);
+            ConfigureTextRect(locationText, 72f, 36f);
+            ConfigureTextRect(dueText, 112f, 34f);
+
+            ConfigureRightButton(completionButton, 20f, 56f);
+            ConfigureRightButton(deleteButton, 88f, 52f);
+            ConfigureRightButton(placementButton, 152f, 56f);
+
+            LayoutElement layout = GetComponent<LayoutElement>();
+            if (layout != null)
+            {
+                layout.minHeight = 232f;
+                layout.preferredHeight = 232f;
+            }
+        }
+
+        private static void ConfigureTextRect(TMP_Text text, float top, float height)
+        {
+            if (text == null) return;
+            RectTransform rect = text.rectTransform;
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.offsetMin = new Vector2(18f, -top - height);
+            rect.offsetMax = new Vector2(-184f, -top);
+        }
+
+        private static void ConfigureRightButton(Button button, float top, float height)
+        {
+            if (button == null) return;
+            RectTransform rect = button.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(1f, 1f);
+            rect.anchoredPosition = new Vector2(-16f, -top);
+            rect.sizeDelta = new Vector2(156f, height);
+        }
+    }
+}
