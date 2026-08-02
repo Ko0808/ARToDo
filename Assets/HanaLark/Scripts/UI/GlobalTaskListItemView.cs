@@ -39,6 +39,7 @@ namespace HanaLark.UI
                 ? $"{item.LocationName} - AR placed"
                 : $"{item.LocationName} - Not placed";
             dueText.text = BuildDueLabel(item);
+            ApplyTheme(item);
             if (completionButtonText != null)
                 completionButtonText.text = item.Task.IsCompleted ? "Reopen" : "Done";
 
@@ -118,6 +119,45 @@ namespace HanaLark.UI
             rect.pivot = new Vector2(1f, 1f);
             rect.anchoredPosition = new Vector2(-16f, -top);
             rect.sizeDelta = new Vector2(156f, height);
+        }
+
+        private void ApplyTheme(GlobalTaskListItemData item)
+        {
+            Image card = GetComponent<Image>();
+            if (card != null) card.color = HanaLarkTheme.Surface;
+            titleText.color = item.Task.IsCompleted
+                ? HanaLarkTheme.MutedText
+                : HanaLarkTheme.PrimaryText;
+            titleText.fontSize = 28f;
+            titleText.fontStyle = FontStyles.Bold;
+            locationText.color = HanaLarkTheme.Accent;
+            locationText.fontSize = 20f;
+            dueText.color = item.DueStatus == TaskDueStatus.Overdue
+                ? HanaLarkTheme.Danger
+                : item.DueStatus == TaskDueStatus.Today
+                    ? HanaLarkTheme.Warning
+                    : HanaLarkTheme.SecondaryText;
+            dueText.fontSize = 19f;
+
+            HanaLarkTheme.StyleButton(
+                completionButton,
+                item.Task.IsCompleted
+                    ? HanaLarkTheme.SurfaceRaised
+                    : HanaLarkTheme.AccentDark,
+                item.Task.IsCompleted
+                    ? HanaLarkTheme.SecondaryText
+                    : HanaLarkTheme.Accent,
+                21f);
+            HanaLarkTheme.StyleButton(
+                deleteButton,
+                HanaLarkTheme.SurfaceRaised,
+                HanaLarkTheme.Danger,
+                20f);
+            HanaLarkTheme.StyleButton(
+                placementButton,
+                HanaLarkTheme.Accent,
+                HanaLarkTheme.Background,
+                20f);
         }
     }
 }

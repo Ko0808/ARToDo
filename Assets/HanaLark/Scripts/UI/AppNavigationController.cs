@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 
 namespace HanaLark.UI
 {
@@ -9,6 +10,8 @@ namespace HanaLark.UI
         [SerializeField] private GameObject tasksPageRoot;
         [SerializeField] private GameObject taskEditorRoot;
         [SerializeField] private TaskEditorView taskEditor;
+        private Button arButton;
+        private Button tasksButton;
 
         private void Awake()
         {
@@ -40,6 +43,8 @@ namespace HanaLark.UI
                 taskEditor.TaskSaved += ReturnToTasks;
                 taskEditor.EditorCancelled += ReturnToTasks;
             }
+            arButton = transform.Find("ARButton")?.GetComponent<Button>();
+            tasksButton = transform.Find("TasksButton")?.GetComponent<Button>();
             ShowAr();
         }
 
@@ -55,11 +60,13 @@ namespace HanaLark.UI
         public void ShowAr()
         {
             SetPages(true, false, false);
+            UpdateNavigationVisual(true, false);
         }
 
         public void ShowTasks()
         {
             SetPages(false, true, false);
+            UpdateNavigationVisual(false, true);
         }
 
         public void OpenTaskEditor()
@@ -68,6 +75,7 @@ namespace HanaLark.UI
             if (tasksPageRoot != null) tasksPageRoot.SetActive(false);
             if (taskEditorRoot != null) taskEditorRoot.SetActive(true);
             taskEditor?.Open();
+            UpdateNavigationVisual(false, true);
         }
 
         private void ReturnToTasks() => ShowTasks();
@@ -154,6 +162,30 @@ namespace HanaLark.UI
             {
                 foreach (Graphic graphic in status.GetComponentsInChildren<Graphic>(true))
                     graphic.raycastTarget = false;
+            }
+        }
+
+        private void UpdateNavigationVisual(bool arSelected, bool tasksSelected)
+        {
+            StyleNavigationButton(arButton, arSelected);
+            StyleNavigationButton(tasksButton, tasksSelected);
+        }
+
+        private static void StyleNavigationButton(Button button, bool selected)
+        {
+            if (button == null) return;
+            Image image = button.GetComponent<Image>();
+            if (image != null)
+                image.color = selected
+                    ? HanaLarkTheme.AccentDark
+                    : HanaLarkTheme.Surface;
+            TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+            if (label != null)
+            {
+                label.color = selected
+                    ? HanaLarkTheme.Accent
+                    : HanaLarkTheme.SecondaryText;
+                label.fontStyle = selected ? FontStyles.Bold : FontStyles.Normal;
             }
         }
     }
