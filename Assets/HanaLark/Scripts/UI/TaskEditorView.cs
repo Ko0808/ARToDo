@@ -28,11 +28,14 @@ namespace HanaLark.UI
         [SerializeField] private Button cancelButton;
         [SerializeField] private TMP_Text statusText;
         [SerializeField] private GameObject editorRoot;
+        [SerializeField] private TMP_Text editorTitle;
+        [SerializeField] private TMP_Text saveButtonText;
         [SerializeField, Min(1)] private int maximumCharacters = 80;
         [SerializeField] private bool clearAfterSave = true;
 
         public event Action TaskSaved;
         public event Action EditorCancelled;
+        private string editingTaskId = string.Empty;
 
         private void Awake()
         {
@@ -44,6 +47,10 @@ namespace HanaLark.UI
             {
                 placementController = FindFirstObjectByType<TaskPlacementController>();
             }
+            if (editorTitle == null)
+                editorTitle = transform.Find("EditorTitle")?.GetComponent<TMP_Text>();
+            if (saveButtonText == null && saveButton != null)
+                saveButtonText = saveButton.GetComponentInChildren<TMP_Text>(true);
 
             if (taskNameInput == null || locationPicker == null ||
                 saveButton == null || multiSpaceController == null)
@@ -97,6 +104,7 @@ namespace HanaLark.UI
 
         public void Open(string preferredSpaceId = null)
         {
+            editingTaskId = string.Empty;
             if (editorRoot != null)
             {
                 editorRoot.SetActive(true);
@@ -106,9 +114,45 @@ namespace HanaLark.UI
                 ? multiSpaceController.GetRecognizedSpaceId()
                 : preferredSpaceId;
             locationPicker.SetPreferredSpace(initialSpaceId);
+            SetEditorModeText(false);
             SetStatus(string.Empty);
             UpdateButtons();
             taskNameInput.ActivateInputField();
+        }
+
+        public bool OpenForEdit(string taskId)
+        {
+            TaskData task = multiSpaceController?.FindTaskById(taskId);
+            SpaceData space = multiSpaceController?.FindSpaceContainingTask(taskId);
+            if (task == null || space == null) return false;
+
+            editingTaskId = task.TaskId;
+            if (editorRoot != null) editorRoot.SetActive(true);
+            taskNameInput.SetTextWithoutNotify(task.Text);
+            locationPicker.SetPreferredSpace(space.SpaceId);
+            if (task.HasDueDate)
+            {
+                DateTimeOffset localDue =
+                    TaskDueDateUtility.ToLocalTime(task.DueAtUnixTime);
+                dueDateInput?.SetTextWithoutNotify(
+                    localDue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                dueTimeInput?.SetTextWithoutNotify(
+                    localDue.ToString("HH:mm", CultureInfo.InvariantCulture));
+            }
+            else
+            {
+                dueDateInput?.SetTextWithoutNotify(string.Empty);
+                dueTimeInput?.SetTextWithoutNotify(string.Empty);
+            }
+
+            SetEditorModeText(true);
+            SetStatus(task.PlacementMode == TaskPlacementMode.MarkerLocal
+                ? "This task is placed in AR. Changing location removes its AR position."
+                : string.Empty);
+            SetEditingInteractable(true);
+            UpdateButtons();
+            taskNameInput.ActivateInputField();
+            return true;
         }
 
         public void Cancel()
@@ -122,6 +166,7 @@ namespace HanaLark.UI
             {
                 editorRoot.SetActive(false);
             }
+            editingTaskId = string.Empty;
             EditorCancelled?.Invoke();
         }
 
@@ -132,13 +177,20 @@ namespace HanaLark.UI
                 return;
             }
 
-            if (!multiSpaceController.TryCreateUnplacedTask(spaceId, text, dueAtUnixTime))
+            bool saved = string.IsNullOrEmpty(editingTaskId)
+                ? multiSpaceController.TryCreateUnplacedTask(
+                    spaceId, text, dueAtUnixTime)
+                : multiSpaceController.TryUpdateTask(
+                    editingTaskId, text, spaceId, dueAtUnixTime);
+            if (!saved)
             {
                 SetStatus("Could not save the task.");
                 return;
             }
 
-            SetStatus("Task saved. Place it in AR later.");
+            SetStatus(string.IsNullOrEmpty(editingTaskId)
+                ? "Task saved. Place it in AR later."
+                : "Task updated.");
             CompleteSave();
         }
 
@@ -151,6 +203,21 @@ namespace HanaLark.UI
             }
             if (!TryReadInput(out string text, out string spaceId, out long dueAtUnixTime))
             {
+                return;
+            }
+            if (!string.IsNullOrEmpty(editingTaskId))
+            {
+                if (!multiSpaceController.TryUpdateTask(
+                        editingTaskId, text, spaceId, dueAtUnixTime) ||
+                    !placementController.BeginExistingTaskPlacement(
+                        editingTaskId, spaceId))
+                {
+                    SetStatus("Could not start AR re-placement.");
+                    return;
+                }
+
+                SetEditingInteractable(false);
+                SetStatus("Scan the selected marker, then tap it to place the task.");
                 return;
             }
             if (!multiSpaceController.IsSpaceRecognized(spaceId))
@@ -264,6 +331,8 @@ namespace HanaLark.UI
                 dueTimeInput?.SetTextWithoutNotify(string.Empty);
             }
             SetEditingInteractable(true);
+            editingTaskId = string.Empty;
+            SetEditorModeText(false);
             TaskSaved?.Invoke();
         }
 
@@ -285,7 +354,7 @@ namespace HanaLark.UI
             locationPicker.SetInteractable(interactable);
             if (dueDateInput != null) dueDateInput.interactable = interactable;
             if (dueTimeInput != null) dueTimeInput.interactable = interactable;
-            if (cancelButton != null) cancelButton.gameObject.SetActive(!interactable);
+            if (cancelButton != null) cancelButton.gameObject.SetActive(true);
             UpdateButtons();
         }
 
@@ -314,6 +383,14 @@ namespace HanaLark.UI
             {
                 statusText.text = message ?? string.Empty;
             }
+        }
+
+        private void SetEditorModeText(bool editing)
+        {
+            if (editorTitle != null)
+                editorTitle.text = editing ? "Edit task" : "New task";
+            if (saveButtonText != null)
+                saveButtonText.text = editing ? "Save changes" : "Save task";
         }
     }
 }

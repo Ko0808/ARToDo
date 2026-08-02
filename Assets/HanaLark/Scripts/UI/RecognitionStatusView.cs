@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using HanaLark.AR;
 using TMPro;
 using UnityEngine;
+using HanaLark.Data;
+using System;
 
 namespace HanaLark.UI
 {
@@ -14,6 +16,7 @@ namespace HanaLark.UI
         [SerializeField] private string recognizedFormat = "Location: {0}";
 
         private ImageTargetContext activeTarget;
+        private MultiSpaceController multiSpaceController;
 
         private void Awake()
         {
@@ -21,11 +24,14 @@ namespace HanaLark.UI
             if (findTargetsAutomatically)
                 imageTargets = new List<ImageTargetContext>(
                     FindObjectsByType<ImageTargetContext>(FindObjectsSortMode.None));
+            multiSpaceController = FindFirstObjectByType<MultiSpaceController>();
         }
 
         private void OnEnable()
         {
             SubscribeToTargets();
+            if (multiSpaceController != null)
+                multiSpaceController.TasksChanged += RefreshText;
             RefreshFromCurrentState();
         }
 
@@ -37,6 +43,8 @@ namespace HanaLark.UI
                 context.Recognized -= HandleRecognized;
                 context.Lost -= HandleLost;
             }
+            if (multiSpaceController != null)
+                multiSpaceController.TasksChanged -= RefreshText;
         }
 
         private void SubscribeToTargets()
@@ -92,7 +100,32 @@ namespace HanaLark.UI
             string displayName = string.IsNullOrWhiteSpace(activeTarget.DefaultSpaceName)
                 ? activeTarget.ResolveTargetName()
                 : activeTarget.DefaultSpaceName;
-            statusText.text = string.Format(recognizedFormat, displayName);
+            int open = 0;
+            int dueNow = 0;
+            if (multiSpaceController != null)
+            {
+                foreach (TaskData task in multiSpaceController.GetTasks(activeTarget))
+                {
+                    if (task == null || task.IsCompleted) continue;
+                    open++;
+                    TaskDueStatus dueStatus =
+                        TaskDueDateUtility.GetStatus(task, DateTimeOffset.Now);
+                    if (dueStatus == TaskDueStatus.Today ||
+                        dueStatus == TaskDueStatus.Overdue)
+                    {
+                        dueNow++;
+                    }
+                }
+            }
+
+            statusText.text = open == 0
+                ? $"{displayName}  •  All clear"
+                : dueNow > 0
+                    ? $"{displayName}  •  {open} reminders  •  {dueNow} due now"
+                    : $"{displayName}  •  {open} reminders";
+            statusText.color = dueNow > 0
+                ? HanaLarkTheme.Warning
+                : HanaLarkTheme.PrimaryText;
         }
     }
 }

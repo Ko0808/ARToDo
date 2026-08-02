@@ -261,6 +261,13 @@ namespace HanaLark.Persistence
             return null;
         }
 
+        public SpaceData FindSpaceContainingTask(string taskId)
+        {
+            return TryFindTaskAndSpace(taskId, out _, out SpaceData space)
+                ? space
+                : null;
+        }
+
         private bool TryFindTaskAndSpace(
             string taskId,
             out TaskData foundTask,

@@ -78,6 +78,19 @@ namespace HanaLark.UI
             UpdateNavigationVisual(false, true);
         }
 
+        public void OpenTaskEditorForEdit(string taskId)
+        {
+            if (arPageRoot != null) arPageRoot.SetActive(false);
+            if (tasksPageRoot != null) tasksPageRoot.SetActive(false);
+            if (taskEditorRoot != null) taskEditorRoot.SetActive(true);
+            if (taskEditor == null || !taskEditor.OpenForEdit(taskId))
+            {
+                ShowTasks();
+                return;
+            }
+            UpdateNavigationVisual(false, true);
+        }
+
         private void ReturnToTasks() => ShowTasks();
 
         private void SetPages(bool ar, bool tasks, bool editor)

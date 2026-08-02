@@ -14,9 +14,11 @@ namespace HanaLark.UI
         [SerializeField] private GlobalTaskListItemView itemTemplate;
         [SerializeField] private TMP_Dropdown filterDropdown;
         [SerializeField] private GameObject emptyState;
+        [SerializeField] private TaskDeleteConfirmationView deleteConfirmation;
 
         private readonly List<GlobalTaskListItemView> items = new();
         public event Action<string, string> PlacementRequested;
+        public event Action<string> EditRequested;
 
         private void Awake()
         {
@@ -82,7 +84,8 @@ namespace HanaLark.UI
                     itemData,
                     HandleCompletion,
                     HandleDeletion,
-                    HandlePlacement);
+                    HandlePlacement,
+                    HandleEdit);
                 items.Add(item);
             }
             if (emptyState != null) emptyState.SetActive(data.Count == 0);
@@ -100,7 +103,15 @@ namespace HanaLark.UI
 
         private void HandleDeletion(string taskId)
         {
-            multiSpaceController.TryDeleteTask(taskId);
+            TaskData task = multiSpaceController.FindTaskById(taskId);
+            if (deleteConfirmation == null)
+            {
+                multiSpaceController.TryDeleteTask(taskId);
+                return;
+            }
+            deleteConfirmation.Show(
+                task?.Text ?? "this task",
+                () => multiSpaceController.TryDeleteTask(taskId));
         }
 
         private void HandlePlacement(string taskId, string spaceId)
@@ -108,15 +119,17 @@ namespace HanaLark.UI
             PlacementRequested?.Invoke(taskId, spaceId);
         }
 
+        private void HandleEdit(string taskId) => EditRequested?.Invoke(taskId);
+
         private void ConfigurePageLayout()
         {
-            ConfigureTopRect(transform.Find("TasksHeading") as RectTransform, 24f, 24f, 20f, 64f);
+            ConfigureTopRect(transform.Find("TasksHeading") as RectTransform, 24f, 24f, 16f, 52f);
             ConfigureTopRect(
                 transform.Find("TaskFilterDropdown") as RectTransform,
                 24f,
                 24f,
-                96f,
-                64f);
+                150f,
+                58f);
 
             RectTransform scroll = transform.Find("TaskScrollView") as RectTransform;
             if (scroll != null)
@@ -125,7 +138,7 @@ namespace HanaLark.UI
                 scroll.anchorMax = Vector2.one;
                 scroll.pivot = new Vector2(0.5f, 0.5f);
                 scroll.offsetMin = new Vector2(18f, 106f);
-                scroll.offsetMax = new Vector2(-18f, -174f);
+                scroll.offsetMax = new Vector2(-18f, -220f);
                 SetZeroZ(scroll);
             }
 

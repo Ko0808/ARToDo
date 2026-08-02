@@ -59,11 +59,17 @@ namespace HanaLark.AR
         {
             if (string.IsNullOrWhiteSpace(taskId) ||
                 string.IsNullOrWhiteSpace(spaceId) ||
-                multiSpaceController == null ||
-                !multiSpaceController.CanPlaceTask(taskId, spaceId))
+                multiSpaceController == null)
             {
                 return false;
             }
+
+            if (!multiSpaceController.CanPlaceTask(taskId, spaceId) &&
+                !multiSpaceController.TryPrepareTaskForPlacement(taskId, spaceId))
+            {
+                return false;
+            }
+            if (!multiSpaceController.CanPlaceTask(taskId, spaceId)) return false;
 
             pendingTaskId = taskId;
             pendingTaskText = string.Empty;

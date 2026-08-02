@@ -16,23 +16,27 @@ namespace HanaLark.UI
         [SerializeField] private Button deleteButton;
         [SerializeField] private Button placementButton;
         [SerializeField] private TMP_Text placementButtonText;
+        [SerializeField] private Button editButton;
 
         private GlobalTaskListItemData data;
         private Action<string, bool> completionRequested;
         private Action<string> deletionRequested;
         private Action<string, string> placementRequested;
+        private Action<string> editRequested;
 
         public void Bind(
             GlobalTaskListItemData item,
             Action<string, bool> onCompletionRequested,
             Action<string> onDeletionRequested,
-            Action<string, string> onPlacementRequested)
+            Action<string, string> onPlacementRequested,
+            Action<string> onEditRequested)
         {
             ConfigureMobileLayout();
             data = item;
             completionRequested = onCompletionRequested;
             deletionRequested = onDeletionRequested;
             placementRequested = onPlacementRequested;
+            editRequested = onEditRequested;
 
             titleText.text = item.Task.Text;
             locationText.text = item.Task.PlacementMode == TaskPlacementMode.MarkerLocal
@@ -49,12 +53,21 @@ namespace HanaLark.UI
             deleteButton.onClick.AddListener(HandleDelete);
             if (placementButton != null)
             {
-                bool canPlace = !item.Task.IsCompleted &&
-                                item.Task.PlacementMode == TaskPlacementMode.Unplaced;
+                bool canPlace = !item.Task.IsCompleted;
                 placementButton.gameObject.SetActive(canPlace);
                 placementButton.onClick.RemoveListener(HandlePlacement);
                 placementButton.onClick.AddListener(HandlePlacement);
-                if (placementButtonText != null) placementButtonText.text = "Place in AR";
+                if (placementButtonText != null)
+                    placementButtonText.text =
+                        item.Task.PlacementMode == TaskPlacementMode.MarkerLocal
+                            ? "Re-place"
+                            : "Place in AR";
+            }
+            if (editButton != null)
+            {
+                editButton.gameObject.SetActive(!item.Task.IsCompleted);
+                editButton.onClick.RemoveListener(HandleEdit);
+                editButton.onClick.AddListener(HandleEdit);
             }
         }
 
@@ -82,21 +95,27 @@ namespace HanaLark.UI
                 placementRequested?.Invoke(data.Task.TaskId, data.SpaceId);
         }
 
+        private void HandleEdit()
+        {
+            if (data != null) editRequested?.Invoke(data.Task.TaskId);
+        }
+
         private void ConfigureMobileLayout()
         {
             ConfigureTextRect(titleText, 16f, 50f);
             ConfigureTextRect(locationText, 72f, 36f);
             ConfigureTextRect(dueText, 112f, 34f);
 
-            ConfigureRightButton(completionButton, 20f, 56f);
-            ConfigureRightButton(deleteButton, 88f, 52f);
-            ConfigureRightButton(placementButton, 152f, 56f);
+            ConfigureRightButton(editButton, 14f, 46f);
+            ConfigureRightButton(completionButton, 68f, 46f);
+            ConfigureRightButton(deleteButton, 122f, 46f);
+            ConfigureRightButton(placementButton, 176f, 48f);
 
             LayoutElement layout = GetComponent<LayoutElement>();
             if (layout != null)
             {
-                layout.minHeight = 232f;
-                layout.preferredHeight = 232f;
+                layout.minHeight = 240f;
+                layout.preferredHeight = 240f;
             }
         }
 
@@ -139,6 +158,11 @@ namespace HanaLark.UI
                     : HanaLarkTheme.SecondaryText;
             dueText.fontSize = 19f;
 
+            HanaLarkTheme.StyleButton(
+                editButton,
+                HanaLarkTheme.SurfaceRaised,
+                HanaLarkTheme.PrimaryText,
+                19f);
             HanaLarkTheme.StyleButton(
                 completionButton,
                 item.Task.IsCompleted

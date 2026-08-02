@@ -152,6 +152,16 @@ namespace HanaLark.AR
             return repository?.FindSpaceById(spaceId);
         }
 
+        public TaskData FindTaskById(string taskId)
+        {
+            return repository?.FindTaskById(taskId);
+        }
+
+        public SpaceData FindSpaceContainingTask(string taskId)
+        {
+            return repository?.FindSpaceContainingTask(taskId);
+        }
+
         public string GetRecognizedSpaceId()
         {
             if (repository == null)
@@ -217,8 +227,67 @@ namespace HanaLark.AR
         {
             if (repository == null || !repository.ReopenTask(taskId)) return false;
             saveManager.Save(repository.SaveData);
+            TaskData task = repository.FindTaskById(taskId);
+            SpaceData space = repository.FindSpaceContainingTask(taskId);
+            if (task != null && space != null)
+                InstantiateTaskViewIfRecognized(task, space);
             TasksChanged?.Invoke();
             Debug.Log($"Task reopened and saved: {taskId}", this);
+            return true;
+        }
+
+        public bool TryUpdateTask(
+            string taskId,
+            string text,
+            string destinationSpaceId,
+            long dueAtUnixTime)
+        {
+            if (repository == null || string.IsNullOrWhiteSpace(text)) return false;
+            RemoveTaskView(taskId);
+            if (!repository.UpdateTask(
+                    taskId,
+                    text,
+                    destinationSpaceId,
+                    dueAtUnixTime))
+            {
+                return false;
+            }
+
+            saveManager.Save(repository.SaveData);
+            TaskData task = repository.FindTaskById(taskId);
+            SpaceData space = repository.FindSpaceContainingTask(taskId);
+            if (task != null && space != null)
+                InstantiateTaskViewIfRecognized(task, space);
+            TasksChanged?.Invoke();
+            Debug.Log($"Task updated and saved: {taskId}", this);
+            return true;
+        }
+
+        public bool TryClearTaskPlacement(string taskId)
+        {
+            if (repository == null || repository.FindTaskById(taskId) == null)
+                return false;
+            RemoveTaskView(taskId);
+            if (!repository.ClearPlacement(taskId)) return false;
+            saveManager.Save(repository.SaveData);
+            TasksChanged?.Invoke();
+            Debug.Log($"Task AR placement cleared: {taskId}", this);
+            return true;
+        }
+
+        public bool TryPrepareTaskForPlacement(string taskId, string spaceId)
+        {
+            if (repository == null) return false;
+            TaskData task = repository.FindTaskById(taskId);
+            SpaceData space = repository.FindSpaceContainingTask(taskId);
+            if (task == null || space == null || task.IsCompleted ||
+                space.SpaceId != spaceId)
+            {
+                return false;
+            }
+
+            if (task.PlacementMode == TaskPlacementMode.MarkerLocal)
+                return TryClearTaskPlacement(taskId);
             return true;
         }
 
@@ -387,6 +456,37 @@ namespace HanaLark.AR
                 TaskPinView view = views[index];
                 views.RemoveAt(index);
                 if (view != null) Destroy(view.gameObject);
+                return;
+            }
+        }
+
+        private void InstantiateTaskViewIfRecognized(TaskData task, SpaceData space)
+        {
+            if (task == null || space == null || task.IsCompleted ||
+                task.PlacementMode != TaskPlacementMode.MarkerLocal)
+            {
+                return;
+            }
+
+            foreach (ImageTargetContext context in imageTargets)
+            {
+                if (context == null || !context.IsRecognized ||
+                    context.TaskPinFactory == null ||
+                    !string.Equals(
+                        context.ResolveTargetName(),
+                        space.TargetName,
+                        StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (!viewsByTarget.TryGetValue(space.TargetName, out List<TaskPinView> views))
+                {
+                    views = new List<TaskPinView>();
+                    viewsByTarget[space.TargetName] = views;
+                }
+                views.Add(context.TaskPinFactory.Create(
+                    task.ToDisplayData(), HandleTaskCompleted));
                 return;
             }
         }
